@@ -1,0 +1,370 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>DiagnosGo - Gestión de Paciente</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&display=swap');
+        
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f0f7ff; /* Azul gélido muy claro */
+            color: #1e3a8a; /* Azul marino profundo para texto */
+            overflow-x: hidden;
+        }
+
+        .scan-line {
+            height: 2px;
+            background: linear-gradient(90deg, transparent, #3b82f6, transparent);
+            box-shadow: 0 0 15px #3b82f6;
+            position: absolute;
+            width: 100%;
+            top: 0;
+            z-index: 10;
+            animation: scan 3s linear infinite;
+            display: none;
+        }
+
+        @keyframes scan {
+            0% { top: 0; }
+            100% { top: 100%; }
+        }
+
+        .glass-blue {
+            background: rgba(219, 234, 254, 0.7); /* Azul muy claro semitransparente */
+            backdrop-filter: blur(12px);
+            border: 1px solid #bfdbfe; /* Borde azul medio */
+            box-shadow: 0 10px 25px -5px rgba(59, 130, 246, 0.1);
+        }
+
+        .monitor-glow {
+            box-shadow: inset 0 0 50px rgba(30, 58, 138, 0.2), 0 10px 30px rgba(59, 130, 246, 0.15);
+        }
+
+        .step-inactive {
+            opacity: 0.4;
+            pointer-events: none;
+            filter: grayscale(0.3) contrast(0.8);
+        }
+
+        .custom-scrollbar::-webkit-scrollbar {
+            width: 4px;
+        }
+        .custom-scrollbar::-webkit-scrollbar-thumb {
+            background: #60a5fa;
+            border-radius: 10px;
+        }
+
+        /* Estilo para los contenedores de iconos */
+        .icon-bg {
+            background-color: #dbeafe; /* Azul claro en lugar de blanco */
+            border: 1px solid #bfdbfe;
+        }
+        
+        .mode-btn:hover .icon-bg, .mode-btn.active .icon-bg {
+            background-color: #bfdbfe;
+            border-color: #3b82f6;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col p-4 md:p-8">
+
+    <!-- Pantalla de Inicio -->
+    <div id="auth-screen" class="fixed inset-0 z-50 flex items-center justify-center bg-blue-100/90 backdrop-blur-md">
+        <div class="bg-white p-10 rounded-3xl max-w-md w-full text-center shadow-2xl border border-blue-200">
+            <h2 class="text-3xl font-bold mb-2 text-blue-900">DiagnosGo</h2>
+            <p class="text-blue-600/70 text-sm mb-8">Ingrese el ID del paciente para comenzar</p>
+            <input type="text" id="patient-id-input" placeholder="PX-0000" 
+                   class="w-full bg-blue-50 border border-blue-200 rounded-xl p-4 text-center text-xl font-mono focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none mb-4 uppercase text-blue-800">
+            <button onclick="login()" class="w-full py-4 bg-blue-600 hover:bg-blue-700 text-white rounded-xl font-bold transition-all shadow-lg shadow-blue-200">
+                INICIAR CONSULTA
+            </button>
+        </div>
+    </div>
+
+    <!-- Header -->
+    <header class="flex justify-between items-center mb-8">
+        <div class="flex items-center gap-3">
+            <!-- Fondo de icono principal también ajustado -->
+            <div class="w-12 h-12 bg-blue-700 rounded-lg flex items-center justify-center p-2 shadow-md">
+                <img src="https://cdn-icons-png.flaticon.com/512/9458/9458060.png" alt="Icono Médico" class="w-full h-full object-contain brightness-0 invert">
+            </div>
+            <div>
+                <h1 class="text-2xl font-bold tracking-tight text-blue-900">DiagnosGo</h1>
+                <p id="active-id-display" class="text-[10px] font-mono text-blue-400 uppercase font-semibold">SISTEMA LISTO</p>
+            </div>
+        </div>
+        <div class="flex items-center gap-4">
+            <button onclick="saveCase()" class="px-4 py-2 bg-white hover:bg-blue-50 text-blue-700 rounded-lg text-xs font-bold border border-blue-100 shadow-sm transition-all">
+                GUARDAR
+            </button>
+            <button onclick="closeCase()" class="px-4 py-2 bg-blue-50 text-blue-600 hover:bg-blue-600 hover:text-white border border-blue-200 rounded-lg text-xs font-bold transition-all">
+                CERRAR CASO
+            </button>
+        </div>
+    </header>
+
+    <main id="app-content" class="grid grid-cols-1 lg:grid-cols-3 gap-6 flex-grow step-inactive">
+        
+        <!-- Panel Lateral -->
+        <div class="space-y-4">
+            <!-- Bloque 1: Modalidad -->
+            <div class="glass-blue p-6 rounded-2xl">
+                <h2 class="text-lg font-bold mb-4 border-b border-blue-200 pb-2 text-blue-900">Modalidad</h2>
+                <div class="grid grid-cols-1 gap-2">
+                    <button onclick="setMode('XRAY')" id="btn-XRAY" class="mode-btn flex items-center gap-4 p-3 rounded-xl border border-blue-200 bg-blue-50/50 hover:bg-blue-100 transition-all group shadow-sm">
+                        <!-- Icono con fondo azul en lugar de blanco -->
+                        <div class="icon-bg w-10 h-10 p-2 rounded-lg flex items-center justify-center transition-colors">
+                            <img src="https://cdn-icons-png.flaticon.com/512/8298/8298862.png" class="w-full h-full object-contain">
+                        </div>
+                        <div class="text-left">
+                            <p class="text-sm font-bold text-blue-800">Radiografía</p>
+                        </div>
+                    </button>
+                    <button onclick="setMode('MRI')" id="btn-MRI" class="mode-btn flex items-center gap-4 p-3 rounded-xl border border-blue-200 bg-blue-50/50 hover:bg-blue-100 transition-all group shadow-sm">
+                        <div class="icon-bg w-10 h-10 p-2 rounded-lg flex items-center justify-center transition-colors">
+                            <img src="https://cdn-icons-png.flaticon.com/512/7077/7077948.png" class="w-full h-full object-contain">
+                        </div>
+                        <div class="text-left">
+                            <p class="text-sm font-bold text-blue-800">Resonancia</p>
+                        </div>
+                    </button>
+                    <button onclick="setMode('US')" id="btn-US" class="mode-btn flex items-center gap-4 p-3 rounded-xl border border-blue-200 bg-blue-50/50 hover:bg-blue-100 transition-all group shadow-sm">
+                        <div class="icon-bg w-10 h-10 p-2 rounded-lg flex items-center justify-center transition-colors">
+                            <img src="https://cdn-icons-png.flaticon.com/512/8086/8086222.png" class="w-full h-full object-contain">
+                        </div>
+                        <div class="text-left">
+                            <p class="text-sm font-bold text-blue-800">Ecografía</p>
+                        </div>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Datos del Paciente -->
+            <div class="glass-blue p-6 rounded-2xl">
+                <h2 class="text-lg font-bold mb-4 border-b border-blue-200 pb-2 text-blue-900">Datos del Paciente</h2>
+                <div class="space-y-4">
+                    <div class="grid grid-cols-1 gap-4">
+                        <div>
+                            <label class="text-[10px] text-blue-500 uppercase font-bold tracking-wider">Identificador</label>
+                            <p id="label-patient-id" class="text-lg font-mono text-blue-700 font-bold">---</p>
+                        </div>
+                        <div class="grid grid-cols-2 gap-4 py-2 border-y border-blue-200">
+                            <div>
+                                <label class="text-[10px] text-blue-500 uppercase font-semibold">Pulso</label>
+                                <p class="text-lg font-mono text-blue-600 font-bold">72 BPM</p>
+                            </div>
+                            <div>
+                                <label class="text-[10px] text-blue-500 uppercase font-semibold">SpO2</label>
+                                <p class="text-lg font-mono text-blue-700 font-bold">98%</p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div>
+                        <button onclick="toggleHistory()" class="w-full py-3 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold transition-all flex justify-between items-center px-4 shadow-md shadow-blue-100">
+                            <span>OTROS CASOS</span>
+                            <span id="history-arrow">▼</span>
+                        </button>
+                        <div id="history-list" class="hidden mt-2 space-y-2 max-h-40 overflow-y-auto custom-scrollbar pr-1">
+                            <!-- Dinámico -->
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Panel Central -->
+        <div class="lg:col-span-2 space-y-4">
+            <div class="glass-blue rounded-3xl overflow-hidden relative monitor-glow bg-blue-900 flex flex-col h-[520px] border-none">
+                <div class="absolute top-4 left-4 z-20 flex gap-2">
+                    <span class="px-2 py-1 bg-blue-500 text-white text-[10px] font-bold rounded animate-pulse shadow-sm">LIVE</span>
+                    <span id="current-label" class="px-2 py-1 bg-white/20 text-white text-[10px] font-mono rounded backdrop-blur-md">MODO: RADIOGRAFÍA</span>
+                </div>
+
+                <div id="image-container" class="relative flex-grow flex items-center justify-center overflow-hidden bg-blue-950">
+                    <div id="scan-line" class="scan-line"></div>
+                    <div id="loader" class="hidden absolute inset-0 bg-blue-900/90 z-30 flex flex-col items-center justify-center">
+                        <div class="w-16 h-16 border-4 border-blue-400 border-t-transparent rounded-full animate-spin"></div>
+                        <p class="mt-4 font-mono text-blue-300 animate-pulse" id="loader-text">PROCESANDO...</p>
+                    </div>
+                    <img id="main-view" src="" class="max-h-full transition-all duration-700 grayscale blur-md opacity-40">
+                </div>
+
+                <div class="p-6 flex justify-between items-center bg-white border-t border-blue-100">
+                    <button onclick="startScan()" id="scan-btn" class="bg-blue-600 hover:bg-blue-700 text-white px-8 py-3 rounded-full font-bold shadow-lg shadow-blue-100 flex items-center gap-2 transition-all">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM9.555 7.168A1 1 0 008 8v4a1 1 0 001.555.832l3-2a1 1 0 000-1.664l-3-2z" clip-rule="evenodd" /></svg>
+                        INICIAR ESCANEO
+                    </button>
+                    <div id="post-scan-actions" class="hidden flex gap-3">
+                        <button onclick="showAIReport()" class="bg-blue-500 hover:bg-blue-600 text-white px-6 py-3 rounded-full font-bold text-xs transition-all shadow-lg shadow-blue-100">
+                            VER INFORME IA
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Informe IA -->
+            <div id="diagnosis-panel" class="hidden glass-blue p-6 rounded-2xl border-l-4 border-blue-600 animate-in fade-in slide-in-from-bottom-4 duration-500">
+                <div class="flex justify-between items-start mb-4">
+                    <h2 class="text-xl font-bold flex items-center gap-2 text-blue-900">
+                        <span class="w-2 h-2 rounded-full bg-blue-600"></span>
+                        Diagnóstico IA
+                    </h2>
+                    <span id="confidence-score" class="text-xs font-mono px-2 py-1 bg-blue-600 text-white rounded font-bold">CONFIDENCIA: --%</span>
+                </div>
+                <div id="diagnosis-text" class="text-blue-900 mb-6 italic leading-relaxed"></div>
+                <div class="flex gap-3">
+                    <button onclick="sendSpecialist()" class="bg-blue-700 hover:bg-blue-800 text-white px-6 py-3 rounded-xl font-bold text-xs transition-all flex items-center gap-2 shadow-lg shadow-blue-100">
+                        <span>📤</span> ENVIAR A PROFESIONAL
+                    </button>
+                    <button onclick="closeDiagnosis()" class="bg-blue-100 hover:bg-blue-200 text-blue-700 px-4 py-3 rounded-xl text-xs font-bold transition-all">CERRAR</button>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <script>
+        let currentMode = 'XRAY';
+        let patientId = "";
+        let historyVisible = false;
+
+        const modes = {
+            'XRAY': {
+                label: 'MODO: RADIOGRAFÍA',
+                img: 'https://images.unsplash.com/photo-1530210124550-912dc1381cb8?auto=format&fit=crop&q=80&w=1000',
+                diagnosis: 'Se observa una fisura longitudinal en el radio distal del brazo izquierdo. No hay desplazamiento óseo significativo. Se recomienda inmovilización y reposo.',
+                confidence: '98.2%',
+                color: '#2563eb'
+            },
+            'MRI': {
+                label: 'MODO: RESONANCIA (RMN)',
+                img: 'https://images.unsplash.com/photo-1559757175-5700dde675bc?auto=format&fit=crop&q=80&w=1000',
+                diagnosis: 'Incremento de señal en el lóbulo frontal derecho sugerente de edema leve. Ventrículos laterales de tamaño normal. Sin masas ocupantes detectadas.',
+                confidence: '94.5%',
+                color: '#1d4ed8'
+            },
+            'US': {
+                label: 'MODO: ECOGRAFÍA',
+                img: 'https://images.unsplash.com/photo-1579154235828-a65183350965?auto=format&fit=crop&q=80&w=1000',
+                diagnosis: 'Válvula mitral con movilidad conservada. Fracción de eyección dentro de los parámetros normales (62%). Ritmo sinusal estable.',
+                confidence: '91.0%',
+                color: '#1e40af'
+            }
+        };
+
+        const mockHistory = [
+            { id: 'CS-881', date: '10 Feb 2024', type: 'TAC Craneal' },
+            { id: 'CS-402', date: '22 Nov 2023', type: 'Eco Abdominal' }
+        ];
+
+        function login() {
+            patientId = document.getElementById('patient-id-input').value.toUpperCase();
+            if (!patientId) return;
+            document.getElementById('auth-screen').classList.add('hidden');
+            document.getElementById('app-content').classList.remove('step-inactive');
+            document.getElementById('active-id-display').innerText = `PACIENTE: ${patientId} | SESIÓN ACTIVA`;
+            document.getElementById('label-patient-id').innerText = patientId;
+            setMode('XRAY');
+        }
+
+        function setMode(mode) {
+            currentMode = mode;
+            document.querySelectorAll('.mode-btn').forEach(btn => {
+                btn.classList.remove('bg-blue-200', 'border-blue-600', 'ring-2', 'ring-blue-400', 'active');
+                btn.classList.add('bg-blue-50/50', 'border-blue-200');
+            });
+            
+            const activeBtn = document.getElementById('btn-' + mode);
+            activeBtn.classList.add('bg-blue-200', 'border-blue-600', 'ring-2', 'ring-blue-400', 'active');
+            activeBtn.classList.remove('bg-blue-50/50', 'border-blue-200');
+
+            document.getElementById('current-label').innerText = modes[mode].label;
+            const view = document.getElementById('main-view');
+            view.src = modes[mode].img;
+            view.classList.add('blur-md', 'opacity-40');
+            
+            document.getElementById('post-scan-actions').classList.add('hidden');
+            document.getElementById('scan-btn').classList.remove('hidden');
+            closeDiagnosis();
+        }
+
+        async function startScan() {
+            const loader = document.getElementById('loader');
+            const scanLine = document.getElementById('scan-line');
+            const view = document.getElementById('main-view');
+
+            loader.classList.remove('hidden');
+            scanLine.style.display = 'block';
+
+            const steps = ["SINCRONIZANDO...", "CAPTURA...", "ANALIZANDO..."];
+            for (let step of steps) {
+                document.getElementById('loader-text').innerText = step;
+                await new Promise(r => setTimeout(r, 600));
+            }
+
+            loader.classList.add('hidden');
+            scanLine.style.display = 'none';
+            view.classList.remove('blur-md', 'opacity-40');
+            
+            document.getElementById('scan-btn').classList.add('hidden');
+            document.getElementById('post-scan-actions').classList.remove('hidden');
+        }
+
+        function showAIReport() {
+            const data = modes[currentMode];
+            const panel = document.getElementById('diagnosis-panel');
+            document.getElementById('diagnosis-text').innerText = data.diagnosis;
+            document.getElementById('confidence-score').innerText = `CONFIDENCIA: ${data.confidence}`;
+            panel.style.borderLeftColor = data.color;
+            panel.classList.remove('hidden');
+            panel.scrollIntoView({ behavior: 'smooth' });
+        }
+
+        function closeDiagnosis() {
+            document.getElementById('diagnosis-panel').classList.add('hidden');
+        }
+
+        function toggleHistory() {
+            const list = document.getElementById('history-list');
+            const arrow = document.getElementById('history-arrow');
+            historyVisible = !historyVisible;
+            
+            if (historyVisible) {
+                list.classList.remove('hidden');
+                arrow.innerText = '▲';
+                list.innerHTML = mockHistory.map(item => `
+                    <div class="p-3 bg-blue-100/50 border border-blue-200 rounded-lg shadow-sm">
+                        <div class="flex justify-between text-[10px] mb-1">
+                            <span class="font-bold text-blue-800">${item.id}</span>
+                            <span class="text-blue-500 font-semibold">${item.date}</span>
+                        </div>
+                        <p class="text-[11px] text-blue-900 font-medium">${item.type}</p>
+                    </div>
+                `).join('');
+            } else {
+                list.classList.add('hidden');
+                arrow.innerText = '▼';
+            }
+        }
+
+        function sendSpecialist() {
+            const specId = prompt("Introduzca ID del Profesional:");
+            if (specId) alert(`Informe enviado correctamente al profesional ${specId}.`);
+        }
+
+        function saveCase() {
+            alert(`Caso del paciente ${patientId} guardado con éxito.`);
+            location.reload(); 
+        }
+
+        function closeCase() {
+            if (confirm("¿Seguro que desea cerrar? Se perderán los datos actuales.")) {
+                location.reload();
+            }
+        }
+    </script>
+</body>
+</html>
